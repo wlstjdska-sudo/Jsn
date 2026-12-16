@@ -1,0 +1,17 @@
+package com.punchring.app;
+import android.service.notification.*;import android.app.*;import android.content.*;import android.media.session.*;import android.media.MediaMetadata;import android.os.*;import java.util.*;
+public class MediaNotice extends NotificationListenerService {
+ static volatile int count=0;static volatile long recent=0;static volatile boolean active=false;static volatile List<StatusBarNotification> notices=Collections.emptyList();static volatile long recordingStart=0;
+ @Override public void onListenerConnected(){active=true;update();}
+ @Override public void onListenerDisconnected(){active=false;count=0;recent=0;notices=Collections.emptyList();recordingStart=0;}
+ @Override public void onNotificationPosted(StatusBarNotification n){if(eligible(n)&&!n.getPackageName().equals(getPackageName()))recent=SystemClock.elapsedRealtime();update();}
+ @Override public void onNotificationRemoved(StatusBarNotification n){update();}
+ static boolean eligible(StatusBarNotification n){Notification a=n.getNotification();return !n.isOngoing()&&n.isClearable()&&!Notification.CATEGORY_TRANSPORT.equals(a.category)&&(a.flags&Notification.FLAG_GROUP_SUMMARY)==0;}
+ void update(){try{ArrayList<StatusBarNotification> arr=new ArrayList<>();boolean recording=false;StatusBarNotification[] list=getActiveNotifications();if(list!=null)for(StatusBarNotification n:list){if(eligible(n)&&!n.getPackageName().equals(getPackageName()))arr.add(n);String pkg=n.getPackageName();if(n.isOngoing()&&(pkg.contains("screenrecorder")||pkg.contains("screenrecord")))recording=true;}arr.sort((a,b)->Long.compare(b.getPostTime(),a.getPostTime()));notices=Collections.unmodifiableList(arr);count=arr.size();if(recording&&recordingStart==0)recordingStart=SystemClock.elapsedRealtime();if(!recording)recordingStart=0;}catch(Exception e){count=0;notices=Collections.emptyList();recordingStart=0;}}
+ static boolean locked(Context c){return c.getSystemService(KeyguardManager.class).isKeyguardLocked();}
+ static MediaController controller(Context c){if(!active||locked(c))return null;try{MediaController first=null;for(MediaController m:c.getSystemService(MediaSessionManager.class).getActiveSessions(new ComponentName(c,MediaNotice.class))){PlaybackState ps=m.getPlaybackState();if(ps!=null&&ps.getState()==PlaybackState.STATE_PLAYING)return m;if(first==null&&ps!=null)first=m;}return first;}catch(Exception ignored){return null;}}
+ static boolean playing(Context c){MediaController m=controller(c);return m!=null&&m.getPlaybackState()!=null&&m.getPlaybackState().getState()==PlaybackState.STATE_PLAYING;}
+ static String title(MediaController m){if(m==null)return "";MediaMetadata md=m.getMetadata();if(md==null)return "재생 중";String t=md.getString(MediaMetadata.METADATA_KEY_TITLE);return t==null?"재생 중":t;}
+ static String artist(MediaController m){MediaMetadata md=m==null?null:m.getMetadata();String t=md==null?null:md.getString(MediaMetadata.METADATA_KEY_ARTIST);return t==null?"":t;}
+ static String label(Context c){if(locked(c))return "";SharedPreferences s=State.prefs(c);ArrayList<String> out=new ArrayList<>();if(s.getBoolean("dynamicMusic",true)&&playing(c))out.add("♪ "+title(controller(c)));if(s.getBoolean("dynamicNotice",false)&&recent>0&&SystemClock.elapsedRealtime()-recent<8000)out.add("새 알림");if(s.getBoolean("dynamicCount",false)&&count>0)out.add("알림 "+count);if(s.getBoolean("dynamicRecord",true)&&recordingStart>0)out.add("● "+State.time(SystemClock.elapsedRealtime()-recordingStart));return android.text.TextUtils.join("  ",out);}
+}
