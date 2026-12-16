@@ -1,4 +1,5 @@
 package com.punchring.app;
+import android.media.session.MediaController;
 import android.app.*;import android.content.*;import android.graphics.Color;import android.media.MediaMetadata;import android.media.session.*;import android.os.*;import android.service.notification.StatusBarNotification;import android.view.*;import android.widget.*;import java.util.*;
 /** Opened only by an explicit touch on an opt-in ring. No notification text is persisted. */
 public class DynamicPanel extends Activity {
