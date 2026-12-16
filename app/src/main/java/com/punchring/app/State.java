@@ -5,10 +5,13 @@ final class State {
  static SharedPreferences prefs(Context c){return c.getSharedPreferences("ring",0);}
  static void migrateFit(Context c){
  SharedPreferences s=prefs(c);
- if(s.getBoolean("fitRevision5",false))return;
- SharedPreferences.Editor e=s.edit().putBoolean("fitRevision5",true).putInt("width",1)
+ if(s.getBoolean("fitRevision6",false))return;
+ if(s.getBoolean("fitRevision5",false)){
+  s.edit().putBoolean("fitRevision6",true).putBoolean("percent",true).apply();return;
+ }
+ SharedPreferences.Editor e=s.edit().putBoolean("fitRevision6",true).putBoolean("fitRevision5",true).putInt("width",1)
   .putBoolean("exactFit",true).putBoolean("dynamic",false).putBoolean("extra",false)
-  .putBoolean("percent",false).putBoolean("status",false).putBoolean("signalDots",false)
+  .putBoolean("percent",true).putBoolean("status",false).putBoolean("signalDots",false)
   .putBoolean("animate",false).putBoolean("timerText",false).putInt("ornament",0)
   .putBoolean("ringTouch",false);
  for(String k:new String[]{"outer","outerLandscape","inner","innerLandscape"}){
