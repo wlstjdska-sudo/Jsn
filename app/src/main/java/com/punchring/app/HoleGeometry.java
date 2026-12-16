@@ -60,12 +60,20 @@ final class HoleGeometry {
             if(s<score) { best=box; score=s; source=kind; }
         }
         SharedPreferences p=State.prefs(c); String k=profile(inner,b);
-        if(best==null && p.getBoolean(k+"manual",false)) {
+        if(p.getBoolean(k+"manual",false)) {
             float x=b.width()*p.getInt(k+"manualX",5000)/10000f;
             float y=b.height()*p.getInt(k+"manualY",150)/10000f;
             float r=Math.max(2,p.getInt(k+"manualDiameter",Math.round(10*density)))/2f;
             best=new RectF(x-r,y-r,x+r,y+r);
             return new HoleGeometry(b,best,inner,true,"수동 좌표");
+        }
+        // DisplayCutout is a safety region, not a guaranteed physical lens outline.
+        // Keep its centre, but conservatively cap the default diameter.
+        if(best!=null) {
+            float cx=best.centerX(), cy=best.centerY();
+            float diam=Math.min(Math.min(best.width(),best.height()),10f*density);
+            best=new RectF(cx-diam/2,cy-diam/2,cx+diam/2,cy+diam/2);
+            source+=" · 안전 크기";
         }
         return new HoleGeometry(b,best,inner,false,source);
     }

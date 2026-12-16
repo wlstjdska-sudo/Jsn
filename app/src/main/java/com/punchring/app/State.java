@@ -3,6 +3,20 @@ import android.content.*; import android.os.*; import android.graphics.*; import
 final class State {
  static final int MINT=0xff63e7b2;
  static SharedPreferences prefs(Context c){return c.getSharedPreferences("ring",0);}
+ static void migrateFit(Context c){
+ SharedPreferences s=prefs(c);
+ if(s.getBoolean("fitRevision5",false))return;
+ SharedPreferences.Editor e=s.edit().putBoolean("fitRevision5",true).putInt("width",1)
+  .putBoolean("exactFit",true).putBoolean("dynamic",false).putBoolean("extra",false)
+  .putBoolean("percent",false).putBoolean("status",false).putBoolean("signalDots",false)
+  .putBoolean("animate",false).putBoolean("timerText",false).putInt("ornament",0)
+  .putBoolean("ringTouch",false);
+ for(String k:new String[]{"outer","outerLandscape","inner","innerLandscape"}){
+  e.putBoolean(k+"dynamic",false).putInt(k+"mode",0).putInt(k+"pixelX",0).putInt(k+"pixelY",0)
+   .putInt(k+"pixelRadius",0).putInt(k+"gapPx",1).putBoolean(k+"manual",false);
+ }
+ e.apply();
+ }
  static Intent batteryIntent(Context c){return c.registerReceiver(null,new IntentFilter(Intent.ACTION_BATTERY_CHANGED));}
  static int battery(Context c){Intent i=batteryIntent(c);return i==null?100:Math.max(0,Math.min(100,100*i.getIntExtra("level",100)/Math.max(1,i.getIntExtra("scale",100))));}
  static boolean charging(Context c){Intent i=batteryIntent(c);return i!=null&&i.getIntExtra("plugged",0)!=0;}
