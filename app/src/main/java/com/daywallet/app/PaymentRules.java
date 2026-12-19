@@ -11,7 +11,7 @@ public final class PaymentRules {
     static final Pattern CARD = Pattern.compile("(?:카드|현대|신한|하나|KB국민|삼성|롯데|우리|BC)\\s*[(*·\\s]*([0-9]{4})(?:[)\\s*]|$)");
     static final String PAYMENT = "승인|결제 완료|결제완료|결제되었습니다|결제했어요|결제했|결제내역|결제 내역|이용내역|이용 내역|이용하셨|이용 금액|결제금액|결제 금액|사용완료|사용 승인|결제 알림|결제알림|결제 취소|결제취소|승인취소|승인 취소|카드사용|카드 사용|일시불|할부";
     static final Pattern ACTION = Pattern.compile(PAYMENT);
-    static final Pattern NOISE = Pattern.compile("인증번호|인증 코드|결제 예정|결제예정|결제일 안내|결제일은|명세서|납부 안내|납부예정|혜택 안내|광고|캐시백 지급|포인트 적립|한도 변경|카드 발급|카드 배송|결제 요청|결제요청|승인 거절|승인거절|승인 실패|승인실패|결제 실패|결제실패|잔액 부족|결제 예정일|자동이체 예정|송금|입금|출금|머니 충전|잔액 충전|포인트 충전");
+    static final Pattern NOISE = Pattern.compile("인증번호|인증 코드|결제 예정|결제예정|결제일 안내|결제일은|명세서|납부 안내|납부예정|혜택 안내|광고|캐시백 지급|포인트 적립|한도 변경|카드 발급|카드 배송|결제 요청|결제요청|승인 거절|승인거절|승인 실패|승인실패|결제 실패|결제실패|잔액 부족|결제 예정일|자동이체 예정|카드대금|결제대금|대금 납부|자동납부|납부 완료|송금|입금|출금|머니 충전|잔액 충전|포인트 충전");
     static final Pattern CANCEL = Pattern.compile("취소|환불|매입취소|승인철회");
     static final Pattern FUEL = Pattern.compile("주유소|충전소|셀프주유|셀프 주유|주유|오일뱅크|S-OIL|에쓰오일|SK에너지|GS칼텍스|알뜰주유", Pattern.CASE_INSENSITIVE);
     public static final class Event {
@@ -85,7 +85,7 @@ public final class PaymentRules {
             s=s.replaceAll("(?<!\\d)\\d{1,2}[/.-]\\d{1,2}(?:\\s+\\d{1,2}:\\d{2})?","").replaceAll("\\d{1,2}:\\d{2}(?::\\d{2})?","");
             s=WON.matcher(s).replaceAll("");s=PREFIX.matcher(s).replaceAll("");
             s=s.replaceAll("일시불|[0-9]{1,2}개월|할부|승인(?:완료|취소)?|결제(?:완료|취소)?","").trim();
-            if(s.length()<2||s.length()>70||s.equals(source)||s.contains("카드")||s.contains("페이")||s.contains("누적")||s.contains("한도")||s.contains("잔액")||s.contains("고객")||s.contains("이용내역")||s.contains("알림")||s.contains("하셨")||s.contains("했어요")||s.contains("되었습니다")||s.contains("취소")||s.matches("[\\d\\s*()•:/.-]+"))continue;
+            if(s.length()<2||s.length()>70||s.equals(source)||s.contains("카드")||s.contains("페이")||s.contains("누적")||s.contains("한도")||s.contains("잔액")||s.contains("고객")||s.contains("주유량")||s.contains("리터당")||s.contains("이용내역")||s.contains("알림")||s.contains("하셨")||s.contains("했어요")||s.contains("되었습니다")||s.contains("취소")||s.matches("[\\d\\s*()•:/.-]+"))continue;
             // Avoid cardholder mask and generic message fragments.
             if(s.matches(".*[가-힣][*]{1,3}[가-힣].*")||s.startsWith("[")||s.startsWith("님"))continue;
             if(s.matches(".*[\\p{L}].*")) return s;
@@ -107,5 +107,6 @@ public final class PaymentRules {
         if(!a.card.isEmpty()&&!b.card.isEmpty()&&!a.card.equals(b.card)) return false;
         return !definite(a,b);
     }
+    static int installmentCount(String raw){Matcher m=Pattern.compile("(?:할부\\s*)?([0-9]{1,2})\\s*개월(?:\\s*할부)?").matcher(raw);if(m.find()&&(raw.contains("할부")||raw.contains("무이자"))){try{return Math.max(1,Math.min(60,Integer.parseInt(m.group(1))));}catch(Exception ignored){}}return 1;}
     public static double economy(double previousOdo,double currentOdo,double liters){return currentOdo>previousOdo&&liters>0?(currentOdo-previousOdo)/liters:Double.NaN;}
 }

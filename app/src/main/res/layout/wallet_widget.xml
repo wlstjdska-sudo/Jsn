@@ -1,0 +1,7 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+ android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent"
+ android:orientation="vertical" android:gravity="center_vertical" android:padding="16dp" android:background="@drawable/widget_bg">
+ <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="하루지갑+" android:textColor="#B6CFC3" android:textStyle="bold" android:textSize="13sp"/>
+ <TextView android:id="@+id/widget_amount" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="—" android:textColor="#D8F497" android:textSize="25sp" android:textStyle="bold" android:maxLines="2" android:paddingTop="8dp"/>
+ <TextView android:id="@+id/widget_detail" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="오늘 사용 가능" android:textColor="#FFFFFF" android:textSize="12sp" android:paddingTop="5dp" android:maxLines="2"/>
+</LinearLayout>
