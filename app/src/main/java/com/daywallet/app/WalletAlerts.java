@@ -3,6 +3,8 @@ import android.app.*;
 import android.content.*;
 import android.content.pm.PackageManager;
 import android.os.Build;
+import android.net.Uri;
+import android.graphics.drawable.Icon;
 import java.time.*;
 import java.text.NumberFormat;
 import java.util.*;
@@ -28,12 +30,51 @@ final class WalletAlerts {
             if(highest>0){if(msg.length()>0)msg.append("\n");msg.append(WalletStore.PERIODS[i]).append(" ").append(highest).append("% · ").append(money(used)).append(" 사용");}
         }
         if(msg.length()>0)notify(c,101,"budget","용돈 한도","용돈 사용 알림",msg.toString());
-        if(entry!=null&&newlyRecorded&&entry.counted()&&!entry.cancel&&p.getBoolean("purchaseAlert",false)){
-            String body=entry.merchant+" · "+money(entry.amount)+(entry.fixed?" · 용돈 제외":"");
-            if(WalletStore.hasBudget(c))body+="\n오늘 사용 가능 "+money(WalletStore.todayRemaining(c,l));
-            notify(c,entry.id.hashCode(),"payment","결제 기록","결제 기록 완료",body);
+        if(entry!=null&&newlyRecorded&&!entry.status.equals("ignored")&&!entry.cancel){
+            if(p.getBoolean("memoAlert",true))paymentMemo(c,entry,l);
+            else if(entry.counted()&&p.getBoolean("purchaseAlert",false)){
+                String body=entry.merchant+" · "+money(entry.amount)+(entry.fixed?" · 용돈 제외":"");
+                if(WalletStore.hasBudget(c))body+="\n오늘 사용 가능 "+money(WalletStore.todayRemaining(c,l));
+                notify(c,entry.id.hashCode(),"payment","결제 기록","결제 기록 완료",body);
+            }
         }
     }
+    static final String MEMO_CHANNEL="payment_memo";
+    static int memoId(String id){return id.hashCode()^0x37A19B20;}
+    static PendingIntent openMemo(Context c,String id){
+        Intent i=new Intent(c,MainActivity.class).setAction("com.daywallet.OPEN_MEMO").setData(new Uri.Builder().scheme("daywallet").authority("entry").appendPath(id).build()).putExtra(MemoReceiver.ENTRY,id).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP|Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        return PendingIntent.getActivity(c,memoId(id),i,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+    static boolean hideDetails(Context c){return WalletStore.prefs(c).getBoolean("lock",false)||WalletStore.prefs(c).getBoolean("widgetPrivate",false);}
+    static Notification.Builder memoBuilder(Context c,String id,String title,String body){
+        NotificationManager m=c.getSystemService(NotificationManager.class);
+        m.createNotificationChannel(new NotificationChannel(MEMO_CHANNEL,"결제·메모 알림",NotificationManager.IMPORTANCE_DEFAULT));
+        return new Notification.Builder(c,MEMO_CHANNEL).setSmallIcon(R.drawable.ic_wallet).setContentTitle(title).setContentText(body).setStyle(new Notification.BigTextStyle().bigText(body)).setContentIntent(openMemo(c,id)).setAutoCancel(true).setOnlyAlertOnce(true).setVisibility(hideDetails(c)?Notification.VISIBILITY_SECRET:Notification.VISIBILITY_PRIVATE);
+    }
+    static void paymentMemo(Context c,WalletStore.Entry e,List<WalletStore.Entry> l){
+        if(!permitted(c))return;boolean hide=hideDetails(c);
+        String body=hide?"앱을 열어 결제내역과 메모를 확인하세요.":e.merchant+" · "+(e.amount>0?money(e.amount):"금액 확인 필요");
+        if(!hide&&e.status.equals("review"))body+="\n확인 대기 · 용돈 미반영";
+        else if(!hide&&WalletStore.hasBudget(c))body+="\n오늘 남은 용돈 "+money(WalletStore.todayRemaining(c,l));
+        Notification.Builder n=memoBuilder(c,e.id,e.status.equals("review")?"결제 확인 · 무엇에 쓰셨나요?":"무엇에 쓰셨나요?",body);
+        if(!hide){
+            Intent reply=new Intent(c,MemoReceiver.class).setAction("com.daywallet.MEMO_REPLY").setData(new Uri.Builder().scheme("daywallet").authority("memo").appendPath(e.id).build()).putExtra(MemoReceiver.ENTRY,e.id);
+            int flags=PendingIntent.FLAG_UPDATE_CURRENT|(Build.VERSION.SDK_INT>=31?PendingIntent.FLAG_MUTABLE:0);
+            PendingIntent pi=PendingIntent.getBroadcast(c,memoId(e.id),reply,flags);
+            RemoteInput input=new RemoteInput.Builder(MemoReceiver.REPLY).setLabel("예: 점심, 커피, 장보기").build();
+            Notification.Action.Builder action=new Notification.Action.Builder(Icon.createWithResource(c,R.drawable.ic_wallet),"메모 입력",pi).addRemoteInput(input).setAllowGeneratedReplies(false);
+            if(Build.VERSION.SDK_INT>=28)action.setSemanticAction(Notification.Action.SEMANTIC_ACTION_REPLY);
+            if(Build.VERSION.SDK_INT>=31)action.setAuthenticationRequired(true);
+            n.addAction(action.build());
+        }else n.addAction(new Notification.Action.Builder(Icon.createWithResource(c,R.drawable.ic_wallet),"앱에서 메모",openMemo(c,e.id)).build());
+        c.getSystemService(NotificationManager.class).notify(memoId(e.id),n.build());
+    }
+    static void memoSaved(Context c,String notificationEntry,WalletStore.Entry entry){
+        if(!permitted(c))return;String body=hideDetails(c)?"앱에서 확인하세요.":"해당 결제에 메모를 저장했습니다.";
+        c.getSystemService(NotificationManager.class).notify(memoId(notificationEntry),memoBuilder(c,entry.id,"메모 저장 완료",body).build());
+    }
+    static void memoLocked(Context c,String id){if(permitted(c))c.getSystemService(NotificationManager.class).notify(memoId(id),memoBuilder(c,id,"앱에서 메모 입력","보안을 위해 앱을 열고 잠금을 해제하세요.").build());}
+    static void memoFailed(Context c,String id){if(permitted(c))c.getSystemService(NotificationManager.class).notify(memoId(id),memoBuilder(c,id,"메모 저장 미완료","앱을 열어 다시 입력하세요.").build());}
     static boolean access(Context c){String s=android.provider.Settings.Secure.getString(c.getContentResolver(),"enabled_notification_listeners");if(s==null)return false;ComponentName mine=new ComponentName(c,PaymentListener.class);for(String x:s.split(":"))if(mine.equals(ComponentName.unflattenFromString(x)))return true;return false;}
     static void schedule(Context c){
         SharedPreferences p=WalletStore.prefs(c);AlarmManager a=c.getSystemService(AlarmManager.class);if(a==null)return;

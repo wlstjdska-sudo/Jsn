@@ -24,7 +24,7 @@ public class PaymentListener extends NotificationListenerService {
         if(fields.isEmpty())return;
         PaymentRules.Event e=PaymentRules.parse(sbn.getPackageName(),sbn.getKey(),title,String.join("\n",fields),sbn.getPostTime());
         if(e==null)return;
-        try{worker.execute(()->{try{WalletStore.Entry entry=WalletStore.ingest(this,e);WalletStore.prefs(this).edit().putLong("lastPayment",System.currentTimeMillis()).apply();if(entry!=null&&entry.counted())WalletAlerts.check(this,entry,entry.events.size()==1);}catch(Exception ex){android.util.Log.e("DayWallet","Payment record failed",ex);}});}catch(RejectedExecutionException ignored){}
+        try{worker.execute(()->{try{WalletStore.Entry entry=WalletStore.ingest(this,e);WalletStore.prefs(this).edit().putLong("lastPayment",System.currentTimeMillis()).apply();if(entry!=null)WalletAlerts.check(this,entry,entry.events.size()==1);}catch(Exception ex){android.util.Log.e("DayWallet","Payment record failed",ex);}});}catch(RejectedExecutionException ignored){}
     }
     private String string(CharSequence x){return x==null?"":x.toString().trim();}
 }
