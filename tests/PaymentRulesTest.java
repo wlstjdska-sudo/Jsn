@@ -21,6 +21,18 @@ public class PaymentRulesTest {
         test(PaymentRules.parse("com.hyundaicard.appcard","j","현대카드","결제 완료 12,000원, 10,000원",t).uncertain,"ambiguous amount");
         test(Math.abs(PaymentRules.economy(10000,10500,40)-12.5)<0.001,"economy");
         test(Double.isNaN(PaymentRules.economy(10000,9999,40)),"invalid odometer");
-        System.out.println("ALL 12 TESTS PASSED");
+        PaymentRules.Event k=PaymentRules.parse("com.kakaopay.app","k","결제가 완료되었어요","테스트키오스크_KICC에서 2,350원을 결제했어요.",t);
+        test(k!=null&&k.amount==2350&&k.merchant.equals("테스트키오스크_KICC"),"Kakao payment with Korean object particle");
+        PaymentRules.Event h=PaymentRules.parse("com.hanaskcard.paycla","h2","하나카드 승인","테스트철도승차권 / 신용,(1*2*) / 13,500원 / 11/13 10:32",t);
+        test(h!=null&&h.amount==13500&&h.merchant.equals("테스트철도승차권"),"Hana slash fields");
+        test(PaymentRules.merchant("결제가 완료되었어요\n1,000원","카카오페이").equals(PaymentRules.UNKNOWN),"generic title never a merchant");
+        test(PaymentRules.merchant("결제 완료\n카페 작은숲에서 2,500원을 결제했어요.","카카오페이").equals("카페 작은숲"),"merchant with spaces");
+        test(PaymentRules.merchant("카카오페이\n상점: 작은가게 / 체크,(1*1*) / 3,000원","카카오페이").equals("작은가게"),"explicit label and metadata trim");
+        test(PaymentRules.merchant("현대카드 승인\n10,000원 일시불\n12/20 15:53\n테스트 가게","현대카드").equals("테스트 가게"),"standalone merchant");
+        test(!PaymentRules.merchantMatch("가 완료되었어요","가 완료되었어요"),"invalid names cannot merge");
+        test(PaymentRules.repairableMerchant("가 완료되었어요",k.merchant,k.raw,k.source),"repair old Kakao");
+        test(PaymentRules.repairableMerchant("테스트철도승차권 / 신용,(1*2*) / /",h.merchant,h.raw,h.source),"repair old Hana");
+        test(!PaymentRules.repairableMerchant("직접 기록한 상점",PaymentRules.UNKNOWN,"","카카오페이"),"never downgrade to unknown");
+        System.out.println("ALL 22 PAYMENT TESTS PASSED");
     }
 }

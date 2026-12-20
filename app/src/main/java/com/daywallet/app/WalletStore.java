@@ -38,7 +38,7 @@ final class WalletStore {
         long time=System.currentTimeMillis(), amount=0, received=0, expected=0;
         String note="", sourceLabel="", importOrigin="";
         long importOriginal=0,importCancelled=0,importNet=0; boolean dateOnly=false;
-        int installments=1, recurring=0;
+        int installments=1, recurring=0, merchantVersion=PaymentRules.MERCHANT_VERSION; boolean merchantEdited=false;
         boolean fixed=false, vehicle=false, litersEstimated=false;
         boolean cancel=false, fuel=false, full=false;
         double odo=0, liters=0, unit=0;
@@ -50,7 +50,7 @@ final class WalletStore {
         boolean counted(){return status.equals("ok");}
         JSONObject json() throws JSONException {
             JSONObject j=new JSONObject();j.put("id",id).put("merchant",merchant).put("category",category).put("status",status).put("reason",reason).put("linked",linked)
-                .put("time",time).put("amount",amount).put("cancel",cancel).put("fuel",fuel).put("full",full).put("odo",odo).put("liters",liters).put("unit",unit).put("received",received).put("expected",expected).put("note",note).put("sourceLabel",sourceLabel).put("installments",installments).put("recurring",recurring).put("fixed",fixed).put("vehicle",vehicle).put("litersEstimated",litersEstimated).put("dateOnly",dateOnly).put("importOrigin",importOrigin).put("importOriginal",importOriginal).put("importCancelled",importCancelled).put("importNet",importNet);
+                .put("time",time).put("amount",amount).put("cancel",cancel).put("fuel",fuel).put("full",full).put("odo",odo).put("liters",liters).put("unit",unit).put("received",received).put("expected",expected).put("note",note).put("sourceLabel",sourceLabel).put("installments",installments).put("recurring",recurring).put("fixed",fixed).put("vehicle",vehicle).put("litersEstimated",litersEstimated).put("dateOnly",dateOnly).put("importOrigin",importOrigin).put("importOriginal",importOriginal).put("importCancelled",importCancelled).put("importNet",importNet).put("merchantVersion",merchantVersion).put("merchantEdited",merchantEdited);
             JSONArray a=new JSONArray();
             for(PaymentRules.Event e:events)a.put(new JSONObject().put("pkg",e.pkg).put("source",e.source).put("kind",e.kind).put("merchant",e.merchant).put("auth",e.auth).put("card",e.card).put("raw",e.raw).put("key",e.key).put("time",e.time).put("amount",e.amount).put("cancel",e.cancel).put("fuel",e.fuel).put("uncertain",e.uncertain));
             return j.put("events",a);
@@ -58,14 +58,23 @@ final class WalletStore {
         static Entry from(JSONObject j){
             Entry e=new Entry();e.id=j.optString("id",e.id);e.merchant=j.optString("merchant","가맹점 미확인");e.category=j.optString("category","기타");e.status=j.optString("status","ok");e.reason=j.optString("reason");e.linked=j.optString("linked");
             e.time=j.optLong("time");e.amount=j.optLong("amount");e.cancel=j.optBoolean("cancel");e.fuel=j.optBoolean("fuel");e.full=j.optBoolean("full");e.odo=j.optDouble("odo",0);e.liters=j.optDouble("liters",0);e.unit=j.optDouble("unit",0);
-            e.received=Math.max(0,Math.min(e.amount,j.optLong("received")));e.expected=Math.max(0,Math.min(e.amount,j.optLong("expected")));e.note=j.optString("note");e.sourceLabel=j.optString("sourceLabel");e.installments=Math.max(1,Math.min(60,j.optInt("installments",1)));e.recurring=Math.max(0,Math.min(2,j.optInt("recurring",0)));e.fixed=j.optBoolean("fixed");e.vehicle=j.optBoolean("vehicle");e.litersEstimated=j.optBoolean("litersEstimated");e.dateOnly=j.optBoolean("dateOnly");e.importOrigin=j.optString("importOrigin");e.importOriginal=j.optLong("importOriginal");e.importCancelled=j.optLong("importCancelled");e.importNet=j.optLong("importNet");
+            e.received=Math.max(0,Math.min(e.amount,j.optLong("received")));e.expected=Math.max(0,Math.min(e.amount,j.optLong("expected")));e.note=j.optString("note");e.sourceLabel=j.optString("sourceLabel");e.installments=Math.max(1,Math.min(60,j.optInt("installments",1)));e.recurring=Math.max(0,Math.min(2,j.optInt("recurring",0)));e.fixed=j.optBoolean("fixed");e.vehicle=j.optBoolean("vehicle");e.litersEstimated=j.optBoolean("litersEstimated");e.dateOnly=j.optBoolean("dateOnly");e.importOrigin=j.optString("importOrigin");e.importOriginal=j.optLong("importOriginal");e.importCancelled=j.optLong("importCancelled");e.importNet=j.optLong("importNet");e.merchantVersion=j.optInt("merchantVersion",0);e.merchantEdited=j.optBoolean("merchantEdited",false);
             JSONArray a=j.optJSONArray("events");
             if(a!=null)for(int i=0;i<a.length();i++){JSONObject x=a.optJSONObject(i);if(x==null)continue;PaymentRules.Event p=new PaymentRules.Event();p.pkg=x.optString("pkg");p.source=x.optString("source");p.kind=x.optString("kind");p.merchant=x.optString("merchant");p.auth=x.optString("auth");p.card=x.optString("card");p.raw=x.optString("raw");p.key=x.optString("key");p.time=x.optLong("time");p.amount=x.optLong("amount");p.cancel=x.optBoolean("cancel");p.fuel=x.optBoolean("fuel");p.uncertain=x.optBoolean("uncertain");e.events.add(p);}
-            return e;
+            repairMerchant(e);return e;
         }
     }
+    static void repairMerchant(Entry e){
+        if(e.merchantVersion>=PaymentRules.MERCHANT_VERSION)return;String original=e.merchant,replacement=null;
+        for(PaymentRules.Event p:e.events){String old=p.merchant;String parsed=PaymentRules.merchant(p.raw,p.source);if(PaymentRules.repairableMerchant(old,parsed,p.raw,p.source)){p.merchant=parsed;if(!e.merchantEdited&&original.equals(old)&&replacement==null)replacement=parsed;}}
+        if(!e.merchantEdited&&replacement==null&&PaymentRules.badMerchant(original))for(PaymentRules.Event p:e.events)if(!PaymentRules.badMerchant(p.merchant)){replacement=p.merchant;break;}
+        if(replacement!=null)e.merchant=replacement;e.merchantVersion=PaymentRules.MERCHANT_VERSION;
+    }
     static ArrayList<Entry> list(Context c){
-        synchronized(LOCK){ArrayList<Entry> l=new ArrayList<>();try(Cursor cur=database(c).query("entries",new String[]{"data"},null,null,null,null,"time DESC")){while(cur.moveToNext())try{l.add(Entry.from(new JSONObject(cur.getString(0))));}catch(JSONException x){throw new IllegalStateException("기록 파일을 읽을 수 없습니다.",x);}}return l;}
+        synchronized(LOCK){SQLiteDatabase d=database(c);ArrayList<Entry> l=new ArrayList<>(),repaired=new ArrayList<>();
+            try(Cursor cur=d.query("entries",new String[]{"data"},null,null,null,null,"time DESC")){while(cur.moveToNext())try{JSONObject raw=new JSONObject(cur.getString(0));Entry e=Entry.from(raw);l.add(e);if(raw.optInt("merchantVersion",0)<PaymentRules.MERCHANT_VERSION)repaired.add(e);}catch(JSONException x){throw new IllegalStateException("기록 파일을 읽을 수 없습니다.",x);}}
+            if(!repaired.isEmpty()){d.beginTransaction();try{for(Entry e:repaired)writeRow(d,e);d.setTransactionSuccessful();}catch(JSONException ex){throw new IllegalStateException("가맹점 정리 실패",ex);}finally{d.endTransaction();}}
+            return l;}
     }
     static void save(Context c,List<Entry> entries){
         synchronized(LOCK){SQLiteDatabase d=database(c);HashMap<String,String> old=new HashMap<>();try(Cursor cur=d.query("entries",new String[]{"id","data"},null,null,null,null,null)){while(cur.moveToNext())old.put(cur.getString(0),cur.getString(1));}
@@ -115,7 +124,7 @@ final class WalletStore {
             }
             if(!p.uncertain&&strong.size()==1&&maybe.isEmpty()){
                 Entry e=strong.get(0);e.events.add(p);
-                if(e.merchant.equals("가맹점 미확인")&&!p.merchant.equals("가맹점 미확인")){e.merchant=p.merchant;e.category=category(e.merchant,e.fuel||p.fuel);}
+                if(!e.merchantEdited&&PaymentRules.badMerchant(e.merchant)&&!PaymentRules.badMerchant(p.merchant)){e.merchant=p.merchant;e.category=category(e.merchant,e.fuel||p.fuel);}
                 if(p.fuel&&!p.cancel){e.fuel=true;e.category="주유";}if(e.installments==1)e.installments=PaymentRules.installmentCount(p.raw);
                 save(c,l);return e;
             }
@@ -140,7 +149,7 @@ final class WalletStore {
             if(a==null||b==null||a.id.equals(b.id)||a.amount!=b.amount||a.cancel!=b.cancel||!b.counted())return false;
             for(PaymentRules.Event q:a.events)b.events.add(q);
             if(!a.note.isEmpty()&&!a.note.equals(b.note)){b.note=b.note.isEmpty()?a.note:b.note+"\n"+a.note;if(b.note.length()>5000)b.note=b.note.substring(0,5000);}
-            if(b.merchant.equals("가맹점 미확인"))b.merchant=a.merchant;
+            if(!b.merchantEdited&&PaymentRules.badMerchant(b.merchant)&&!PaymentRules.badMerchant(a.merchant))b.merchant=a.merchant;
             if(a.fuel&&!a.cancel){b.fuel=true;b.category="주유";}
             a.status="ignored";a.reason="직접 중복 합침";a.linked=b.id;save(c,l);return true;
         }

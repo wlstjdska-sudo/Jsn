@@ -33,14 +33,20 @@ jobs:
           fi
           gradle --no-daemon :app:assembleDebug
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose app/build/outputs/apk/debug/app-debug.apk
-          cp app/build/outputs/apk/debug/app-debug.apk DayWallet-2.1.apk
-          sha256sum DayWallet-2.1.apk
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging DayWallet-2.1.apk
+          cp app/build/outputs/apk/debug/app-debug.apk DayWallet-2.2.apk
+          cp "$ANDROID_HOME/build-tools/35.0.0/lib/apksigner.jar" local-apksigner.jar
+          sha256sum DayWallet-2.2.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging DayWallet-2.2.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: DayWallet-2.1
-          path: DayWallet-2.1.apk
+          name: DayWallet-2.2
+          path: DayWallet-2.2.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-signing-tool
+          path: local-apksigner.jar
+          retention-days: 1
       - name: APK transport checksum and bytes
         run: |
-          echo "APK_SHA256=$(sha256sum DayWallet-2.1.apk | cut -d' ' -f1)"
-          base64 -w 76 DayWallet-2.1.apk | sed 's/^/APK64:/'
+          echo "APK_SHA256=$(sha256sum DayWallet-2.2.apk | cut -d' ' -f1)"
+          base64 -w 76 DayWallet-2.2.apk | sed 's/^/APK64:/'
